@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --color-espresso: #92400E;
+  --color-espresso-dark: #78350F;
+  --color-cream: #FEF3C7;
+  --color-oat: #FAF8F5;
+  --color-ink: #1C1917;
+  --color-stone: #57534E;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #FAF8F5;
+    color: #1C1917;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
