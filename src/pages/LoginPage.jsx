@@ -31,8 +31,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-12 sm:px-6">
-      <div className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-7rem)] w-full max-w-md flex-col justify-center px-4 py-10 sm:px-6">
+      <div className="rounded-[2rem] border border-[#E8DED3] bg-white p-6 shadow-[0_18px_50px_rgba(62,39,35,0.10)] sm:p-9">
         <div className="flex flex-col items-center text-center">
           <BrandLogo size="lg" showText={false} />
           <h1 className="mt-4 text-2xl font-extrabold text-[#1C1917]">Đăng nhập Nhà Mình</h1>
@@ -53,7 +53,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-stone-200 px-3.5 text-base text-[#1C1917] focus:border-[#92400E] focus:outline-none sm:text-sm"
+            className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#E4D9CF] bg-[#FFFCF9] px-3.5 text-base text-[#1C1917] transition focus:border-[#C87D4B] focus:outline-none focus:ring-4 focus:ring-[#C87D4B]/10 sm:text-sm"
             />
           </div>
 
@@ -69,7 +69,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-stone-200 pr-11 pl-3.5 text-base text-[#1C1917] focus:border-[#92400E] focus:outline-none sm:text-sm"
+                className="min-h-[46px] w-full rounded-xl border border-[#E4D9CF] bg-[#FFFCF9] pr-11 pl-3.5 text-base text-[#1C1917] transition focus:border-[#C87D4B] focus:outline-none focus:ring-4 focus:ring-[#C87D4B]/10 sm:text-sm"
               />
               <button
                 type="button"
@@ -91,7 +91,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[44px] w-full cursor-pointer rounded-xl bg-[#92400E] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#78350F] disabled:opacity-50"
+            className="min-h-[46px] w-full cursor-pointer rounded-xl bg-[#6F4E37] px-5 py-3 text-sm font-bold text-white shadow-[0_8px_18px_rgba(111,78,55,0.20)] transition hover:-translate-y-0.5 hover:bg-[#563A29] disabled:opacity-50"
           >
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
