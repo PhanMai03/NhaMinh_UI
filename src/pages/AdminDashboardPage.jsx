@@ -20,9 +20,9 @@ export default function AdminDashboardPage() {
   ].filter((t) => t.visible);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:px-8">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#1C1917]">Bảng điều khiển vận hành</h1>
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-[#C87D4B]">Tổng quan vận hành</p><h1 className="mt-1 text-3xl font-black text-[#2C1E16]">Bảng điều khiển vận hành</h1>
         <p className="mt-1 text-sm text-[#57534E]">
           Quản lý đơn hàng, trạng thái bàn và danh mục thực đơn Nhà Mình.
         </p>
@@ -41,8 +41,8 @@ export default function AdminDashboardPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                 active
-                  ? 'bg-[#92400E] text-white'
-                  : 'border border-stone-200 bg-white text-[#57534E] hover:text-[#1C1917]'
+                  ? 'bg-[#6F4E37] text-white shadow-md'
+                  : 'border border-[#E8DED3] bg-white text-[#57534E] hover:border-[#C87D4B] hover:text-[#6F4E37]'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

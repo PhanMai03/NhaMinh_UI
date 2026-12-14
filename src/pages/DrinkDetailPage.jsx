@@ -98,7 +98,7 @@ export default function DrinkDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <ListSkeleton rows={4} />
       </div>
     );
@@ -106,14 +106,14 @@ export default function DrinkDetailPage() {
 
   if (error || !drink) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <ErrorState message={error || 'Không tìm thấy món nước.'} onRetry={loadData} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         to="/"
         className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#57534E] hover:text-[#1C1917]"
@@ -122,8 +122,8 @@ export default function DrinkDetailPage() {
         Quay lại thực đơn
       </Link>
 
-      <div className="mt-6 grid grid-cols-1 gap-8 rounded-3xl border border-stone-200 bg-white p-6 sm:p-8 lg:grid-cols-2">
-        <div className="aspect-square w-full overflow-hidden rounded-2xl bg-stone-100">
+      <div className="mt-6 grid grid-cols-1 gap-8 rounded-[2rem] border border-[#E8DED3] bg-white p-4 shadow-[0_16px_44px_rgba(62,39,35,0.08)] sm:p-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:p-8">
+        <div className="aspect-square w-full overflow-hidden rounded-3xl bg-[#F3ECE1]">
           {drink.imageUrl ? (
             <img
               src={drink.imageUrl}
@@ -137,17 +137,17 @@ export default function DrinkDetailPage() {
           )}
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex flex-col px-1 py-1 sm:px-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-[#92400E]">
             {drink.categoryName}
           </span>
-          <h1 className="mt-1 text-2xl font-extrabold text-[#1C1917] sm:text-3xl">
+          <h1 className="mt-1 text-3xl font-black text-[#2C1E16] sm:text-4xl">
             {drink.name}
           </h1>
           {drink.description && (
             <p className="mt-2 text-sm text-[#57534E]">{drink.description}</p>
           )}
-          <p className="mt-4 text-2xl font-bold text-[#92400E] tabular-nums">
+          <p className="mt-4 text-3xl font-black text-[#6F4E37] tabular-nums">
             {formatCurrency(unitPrice * quantity)}
           </p>
 
@@ -281,7 +281,7 @@ export default function DrinkDetailPage() {
               type="button"
               disabled={!drink.isAvailable || submitting}
               onClick={handleAddToCart}
-              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#92400E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#78350F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6F4E37] px-6 py-3 text-sm font-bold text-white shadow-[0_8px_18px_rgba(111,78,55,0.20)] transition hover:-translate-y-0.5 hover:bg-[#563A29] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {!drink.isAvailable

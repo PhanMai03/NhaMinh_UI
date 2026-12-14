@@ -42,15 +42,16 @@ export default function TablesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#1C1917]">Sơ đồ bàn tại quán</h1>
-        <p className="mt-1 text-sm text-[#57534E]">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="rounded-[2rem] bg-gradient-to-br from-[#3E2723] to-[#6F4E37] px-6 py-8 text-white shadow-[0_14px_36px_rgba(62,39,35,0.16)] sm:px-10">
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-[#F2C28F]">Nhà Mình tại quán</p>
+        <h1 className="mt-2 text-3xl font-black">Sơ đồ bàn tại quán</h1>
+        <p className="mt-2 max-w-xl text-sm text-white/75">
           Theo dõi trực tiếp các bàn đang trống hoặc đang có khách.
         </p>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-8">
         {loading ? (
           <ListSkeleton rows={3} />
         ) : error ? (
@@ -68,7 +69,7 @@ export default function TablesPage() {
               return (
                 <div
                   key={table.id}
-                  className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5"
+                  className="flex min-h-[170px] flex-col justify-between rounded-3xl border border-[#E8DED3] bg-white p-5 shadow-[0_8px_24px_rgba(62,39,35,0.05)] transition hover:-translate-y-1 hover:shadow-[0_14px_28px_rgba(62,39,35,0.10)]"
                 >
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-bold text-[#1C1917]">{table.tableName}</h2>
@@ -98,7 +99,7 @@ export default function TablesPage() {
                       type="button"
                       disabled={updatingId === table.id}
                       onClick={() => handleToggleStatus(table)}
-                      className="mt-4 min-h-[44px] w-full cursor-pointer rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-semibold text-[#1C1917] transition hover:border-[#92400E]/40 hover:bg-[#FEF3C7]/40 disabled:opacity-50"
+                      className="mt-4 min-h-[44px] w-full cursor-pointer rounded-xl border border-[#E8DED3] bg-[#FAF7F2] px-3 py-2 text-sm font-bold text-[#2C1E16] transition hover:border-[#C87D4B] hover:bg-[#F3ECE1] disabled:opacity-50"
                     >
                       {updatingId === table.id
                         ? 'Đang cập nhật...'
