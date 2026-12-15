@@ -6,7 +6,7 @@ export function DrinkGridSkeleton({ count = 8 }) {
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={index}
-          className="overflow-hidden rounded-2xl border border-stone-200 bg-white p-4"
+          className="overflow-hidden rounded-3xl border border-[#E8DED3] bg-white p-4 shadow-[0_6px_18px_rgba(62,39,35,0.04)]"
         >
           <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-stone-200" />
           <div className="mt-4 h-4 w-20 animate-pulse rounded bg-stone-200" />
@@ -28,7 +28,7 @@ export function ListSkeleton({ rows = 4 }) {
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="h-20 w-full animate-pulse rounded-2xl border border-stone-200 bg-white"
+          className="h-20 w-full animate-pulse rounded-3xl border border-[#E8DED3] bg-white"
         />
       ))}
     </div>
@@ -37,11 +37,11 @@ export function ListSkeleton({ rows = 4 }) {
 
 export function EmptyState({ icon: Icon = Coffee, title, description, action }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF3C7] text-[#92400E]">
+    <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#D9B08C] bg-white px-6 py-16 text-center shadow-[0_6px_18px_rgba(62,39,35,0.04)]">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F3ECE1] text-[#6F4E37]">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
-      <h3 className="mt-4 text-lg font-semibold text-[#1C1917]">{title}</h3>
+      <h3 className="mt-4 text-lg font-black text-[#2C1E16]">{title}</h3>
       {description && (
         <p className="mt-1.5 max-w-md text-sm text-[#57534E]">{description}</p>
       )}
@@ -54,7 +54,7 @@ export function ErrorState({ message, onRetry }) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-red-50/60 px-6 py-12 text-center"
+      className="flex flex-col items-center justify-center rounded-3xl border border-red-100 bg-red-50/70 px-6 py-14 text-center"
     >
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-700">
         <AlertCircle className="h-6 w-6" aria-hidden="true" />

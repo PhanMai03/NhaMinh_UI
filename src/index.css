@@ -11,15 +11,49 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #FAF8F5;
     color: #1C1917;
     font-size: 16px;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: #E8D8CA;
+    color: #2C1E16;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+@layer components {
+  .cart-checkout label { color: #F6EDE5; }
+  .cart-checkout input,
+  .cart-checkout select,
+  .cart-checkout textarea {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #FFFCF9 !important;
+  }
+  .cart-checkout input::placeholder,
+  .cart-checkout textarea::placeholder { color: rgba(246, 237, 229, 0.55); }
+  .cart-checkout option { background-color: #3E2723; color: #FFFCF9; }
 }

@@ -19,8 +19,8 @@ import BrandLogo from '../ui/BrandLogo';
 const navLinkClass = ({ isActive }) =>
   `inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition min-h-[44px] ${
     isActive
-      ? 'bg-[#FEF3C7] text-[#78350F] font-semibold'
-      : 'text-[#57534E] hover:bg-stone-100 hover:text-[#1C1917]'
+      ? 'bg-[#F3ECE1] text-[#6F4E37] font-semibold'
+      : 'text-[#57534E] hover:bg-[#F7F1E9] hover:text-[#2C1E16]'
   }`;
 
 export default function Navbar() {
@@ -37,7 +37,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF8F5]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
         <Link
           to="/"
           className="inline-flex items-center rounded-xl py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#92400E]"

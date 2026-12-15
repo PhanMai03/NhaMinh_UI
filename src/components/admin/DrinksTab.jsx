@@ -89,7 +89,7 @@ export default function DrinksTab() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <form onSubmit={handleSubmit} className="h-fit rounded-2xl border border-stone-200 bg-white p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="h-fit space-y-4 rounded-3xl border border-[#E8DED3] bg-white p-6 shadow-[0_8px_24px_rgba(62,39,35,0.05)]">
         <h2 className="text-lg font-bold text-[#1C1917]">
           {form.id ? 'Cập nhật món nước' : 'Thêm món nước'}
         </h2>
@@ -254,7 +254,7 @@ export default function DrinksTab() {
             {drinks.map((drink) => (
               <div
                 key={drink.id}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-4 py-3"
+                className="flex items-center justify-between gap-4 rounded-2xl border border-[#E8DED3] bg-white px-4 py-3 shadow-[0_4px_14px_rgba(62,39,35,0.04)] transition hover:border-[#D9B08C]"
               >
                 <div>
                   <p className="font-bold text-[#1C1917]">
