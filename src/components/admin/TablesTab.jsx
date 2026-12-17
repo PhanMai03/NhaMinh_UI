@@ -62,6 +62,7 @@ export default function TablesTab({ isAdmin }) {
   };
 
   const handleDelete = async (id) => {
+    setError('');
     try {
       await tableApi.remove(id);
       await loadItems();

@@ -25,7 +25,9 @@ axiosClient.interceptors.request.use(
 axiosClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const isAuthMe = error.config?.url?.includes('/auth/me');
+    if (status === 401 || (status === 403 && isAuthMe)) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem(USER_STORAGE_KEY);
       window.dispatchEvent(new CustomEvent('nhaminh:unauthorized'));

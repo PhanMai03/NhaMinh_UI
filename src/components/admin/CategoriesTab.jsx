@@ -52,6 +52,7 @@ export default function CategoriesTab() {
   };
 
   const handleDelete = async (id) => {
+    setError('');
     try {
       await categoryApi.remove(id);
       await loadItems();

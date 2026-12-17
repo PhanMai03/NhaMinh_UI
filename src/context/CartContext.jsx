@@ -9,18 +9,21 @@ export function CartProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState(EMPTY_CART);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const refreshCart = useCallback(async () => {
     if (!isAuthenticated) {
       setCart(EMPTY_CART);
+      setError('');
       return;
     }
     setLoading(true);
+    setError('');
     try {
       const data = await cartApi.get();
       setCart(data);
-    } catch {
-      // Keep previous state; pages display explicit error when interacting
+    } catch (err) {
+      setError(err.friendlyMessage || 'Không thể tải giỏ hàng.');
     } finally {
       setLoading(false);
     }
@@ -56,6 +59,7 @@ export function CartProvider({ children }) {
       value={{
         cart,
         loading,
+        error,
         refreshCart,
         addToCart,
         updateQuantity,
