@@ -73,12 +73,13 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
+  const normalizedRole = (user?.role || '').toLowerCase();
   const value = {
     user,
     initializing,
     isAuthenticated: Boolean(user),
-    isAdmin: user?.role === 'Admin',
-    isStaffOrAdmin: user?.role === 'Admin' || user?.role === 'Staff',
+    isAdmin: normalizedRole === 'admin',
+    isStaffOrAdmin: ['admin', 'staff', 'barista', 'server'].includes(normalizedRole),
     login,
     register,
     logout,

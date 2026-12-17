@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminLayout from './components/admin/AdminLayout';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 import { AdminDashboard, AdminOrders, AdminProducts, AdminTables, AdminExpenses } from './pages/AdminPortalPage';
 
 export default function App() {
@@ -27,6 +28,13 @@ export default function App() {
   );
 }
 
+const EMPLOYEE_ROLES = ['Admin', 'Staff', 'Barista', 'Server'];
+
+function AdminIndexRedirect() {
+  const { isAdmin } = useAuth();
+  return <Navigate to={isAdmin ? '/admin/dashboard' : '/admin/orders'} replace />;
+}
+
 function AppShell() {
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
@@ -34,6 +42,7 @@ function AppShell() {
     <div className="flex min-h-dvh flex-col bg-[#FAF8F5] text-[#1C1917]">
       {!isAdmin && <Navbar />}
       <main className="flex-1">
+              <ErrorBoundary>
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/drinks/:id" element={<DrinkDetailPage />} />
@@ -65,16 +74,17 @@ function AppShell() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="/admin" element={<ProtectedRoute roles={['Admin']}><AdminLayout /></ProtectedRoute>}>
-                  <Route index element={<Navigate to="dashboard" replace />} />
-                  <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="/admin" element={<ProtectedRoute roles={EMPLOYEE_ROLES}><AdminLayout /></ProtectedRoute>}>
+                  <Route index element={<AdminIndexRedirect />} />
+                  <Route path="dashboard" element={<ProtectedRoute roles={['Admin']}><AdminDashboard /></ProtectedRoute>} />
                   <Route path="orders" element={<AdminOrders />} />
-                  <Route path="products" element={<AdminProducts />} />
+                  <Route path="products" element={<ProtectedRoute roles={['Admin']}><AdminProducts /></ProtectedRoute>} />
                   <Route path="tables" element={<AdminTables />} />
-                  <Route path="expenses" element={<AdminExpenses />} />
+                  <Route path="expenses" element={<ProtectedRoute roles={['Admin']}><AdminExpenses /></ProtectedRoute>} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </ErrorBoundary>
       </main>
       {!isAdmin && <Footer />}
     </div>

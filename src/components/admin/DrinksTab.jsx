@@ -79,6 +79,7 @@ export default function DrinksTab() {
   };
 
   const handleDelete = async (id) => {
+    setError('');
     try {
       await drinkApi.remove(id);
       await loadData();

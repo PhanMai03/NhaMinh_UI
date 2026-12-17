@@ -53,6 +53,7 @@ export default function ToppingsTab() {
   };
 
   const handleDelete = async (id) => {
+    setError('');
     try {
       await toppingApi.remove(id);
       await loadItems();

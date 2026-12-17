@@ -5,7 +5,7 @@ import { orderApi } from '../api/orderApi';
 import { tableApi } from '../api/tableApi';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { EmptyState, ListSkeleton } from '../components/ui/StateViews';
+import { EmptyState, ErrorState, ListSkeleton } from '../components/ui/StateViews';
 import { formatCurrency } from '../utils/format';
 
 const CART_ITEM_IMAGES = [
@@ -16,7 +16,7 @@ const CART_ITEM_IMAGES = [
 
 export default function CartPage() {
   const { user } = useAuth();
-  const { cart, loading, updateQuantity, removeItem, clearCart, refreshCart } = useCart();
+  const { cart, loading, error: cartError, updateQuantity, removeItem, clearCart, refreshCart } = useCart();
   const navigate = useNavigate();
 
   const [tables, setTables] = useState([]);
@@ -67,6 +67,14 @@ export default function CartPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
         <ListSkeleton rows={4} />
+      </div>
+    );
+  }
+
+  if (cartError) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <ErrorState message={cartError} onRetry={refreshCart} />
       </div>
     );
   }
