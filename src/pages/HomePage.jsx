@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bike, CheckCircle2, Coffee, Heart, QrCode, Search, SlidersHorizontal, XCircle } from 'lucide-react';
 import { categoryApi } from '../api/categoryApi';
 import { drinkApi } from '../api/drinkApi';
+import { bannerApi } from '../api/bannerApi';
 import { DrinkGridSkeleton, EmptyState, ErrorState } from '../components/ui/StateViews';
 import { formatCurrency } from '../utils/format';
 
@@ -31,10 +32,15 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [banners, setBanners] = useState([]);
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentSlide((slide) => (slide + 1) % HERO_SLIDES.length), 6500);
+    const timer = setInterval(() => setCurrentSlide((slide) => (slide + 1) % Math.max(heroSlides.length, 1)), 6500);
     return () => clearInterval(timer);
+  }, [banners.length]);
+
+  useEffect(() => {
+    bannerApi.list().then(setBanners).catch(() => setBanners([]));
   }, []);
 
   useEffect(() => {
@@ -75,7 +81,17 @@ export default function HomePage() {
       image: drinks[index]?.imageUrl || CATEGORY_IMAGES[index + 1],
     })),
   ];
-  const slide = HERO_SLIDES[currentSlide];
+  const heroSlides = banners.length
+    ? banners.map((banner) => ({
+        image: banner.imageUrl,
+        badge: 'NHÀ MÌNH COFFEE & TEA',
+        title: banner.title,
+        description: '',
+        linkUrl: banner.linkUrl,
+      }))
+    : HERO_SLIDES;
+  const safeSlideIndex = Math.min(currentSlide, heroSlides.length - 1);
+  const slide = heroSlides[Math.max(safeSlideIndex, 0)];
 
   return (
     <div className="bg-[#FAF7F2]">
@@ -103,16 +119,16 @@ export default function HomePage() {
             <p className="mt-2 max-w-lg text-xs leading-5 text-white/85 sm:text-sm lg:text-base">{slide.description}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <a href="#menu-section" onClick={scrollToMenu} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C87D4B] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/15 transition hover:bg-[#d9915e]">Đặt món ngay <ArrowRight className="h-4 w-4" /></a>
-              <a href="#promo-section" className="inline-flex min-h-[44px] items-center rounded-xl border border-white/70 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white hover:text-[#6F4E37]">Xem ưu đãi</a>
+              <a href={slide.linkUrl || '#promo-section'} className="inline-flex min-h-[44px] items-center rounded-xl border border-white/70 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white hover:text-[#6F4E37]">Xem ưu đãi</a>
             </div>
           </div>
           <div className="absolute bottom-6 right-5 flex items-center gap-2 sm:bottom-8 sm:right-10">
-            {HERO_SLIDES.map((heroSlide, index) => <button key={heroSlide.badge} type="button" aria-label={`Chuyển đến banner ${index + 1}`} onClick={() => setCurrentSlide(index)} className={`h-2 rounded-full transition-all ${index === currentSlide ? 'w-8 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`} />)}
+            {heroSlides.map((heroSlide, index) => <button key={`${heroSlide.image}-${index}`} type="button" aria-label={`Chuyển đến banner ${index + 1}`} onClick={() => setCurrentSlide(index)} className={`h-2 rounded-full transition-all ${index === safeSlideIndex ? 'w-8 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`} />)}
           </div>
           <button
             type="button"
             aria-label="Banner trước"
-            onClick={() => setCurrentSlide((currentSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+            onClick={() => setCurrentSlide((safeSlideIndex - 1 + heroSlides.length) % heroSlides.length)}
             className="absolute left-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur-sm transition hover:bg-white hover:text-[#6F4E37] sm:flex"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -120,7 +136,7 @@ export default function HomePage() {
           <button
             type="button"
             aria-label="Banner tiếp theo"
-            onClick={() => setCurrentSlide((currentSlide + 1) % HERO_SLIDES.length)}
+            onClick={() => setCurrentSlide((safeSlideIndex + 1) % heroSlides.length)}
             className="absolute right-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur-sm transition hover:bg-white hover:text-[#6F4E37] sm:flex"
           >
             <ArrowRight className="h-5 w-5" />

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Coffee, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Check, Coffee, Minus, Plus, ShoppingBag, Star } from 'lucide-react';
 import { drinkApi } from '../api/drinkApi';
 import { toppingApi } from '../api/toppingApi';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { ErrorState, ListSkeleton } from '../components/ui/StateViews';
 import { formatCurrency } from '../utils/format';
+import { reviewApi } from '../api/reviewApi';
 
 const ICE_LEVELS = ['100%', '70%', '50%', '0%'];
 const SUGAR_LEVELS = ['100%', '70%', '50%', '0%'];
@@ -22,6 +23,7 @@ export default function DrinkDetailPage() {
   const [toppings, setToppings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reviews, setReviews] = useState([]);
 
   const [selectedSize, setSelectedSize] = useState('M');
   const [iceLevel, setIceLevel] = useState('100%');
@@ -36,12 +38,14 @@ export default function DrinkDetailPage() {
     setLoading(true);
     setError('');
     try {
-      const [drinkData, toppingData] = await Promise.all([
+      const [drinkData, toppingData, reviewData] = await Promise.all([
         drinkApi.get(id),
         toppingApi.list(true),
+        reviewApi.listByDrink(id),
       ]);
       setDrink(drinkData);
       setToppings(toppingData);
+      setReviews(reviewData);
       if (drinkData.sizes?.length > 0) {
         setSelectedSize(drinkData.sizes[0].sizeName);
       }
@@ -147,6 +151,10 @@ export default function DrinkDetailPage() {
           {drink.description && (
             <p className="mt-2 text-sm text-[#57534E]">{drink.description}</p>
           )}
+          <div className="mt-3 flex items-center gap-2 text-sm text-amber-600">
+            <span className="inline-flex items-center gap-1 font-bold"><Star className="h-4 w-4 fill-current" /> {Number(drink.averageRating || 0).toFixed(1)}</span>
+            <span className="text-[#8C7B70]">({drink.reviewCount || 0} đánh giá)</span>
+          </div>
           <p className="mt-4 text-3xl font-black text-[#6F4E37] tabular-nums">
             {formatCurrency(unitPrice * quantity)}
           </p>
@@ -312,6 +320,10 @@ export default function DrinkDetailPage() {
           )}
         </div>
       </div>
+      <section className="mt-8 rounded-[2rem] border border-[#E8DED3] bg-white p-5 sm:p-7">
+        <h2 className="text-xl font-black text-[#2C1E16]">Đánh giá từ khách hàng</h2>
+        {reviews.length === 0 ? <p className="mt-3 text-sm text-[#8C7B70]">Chưa có đánh giá cho món này.</p> : <div className="mt-4 space-y-4">{reviews.map((review) => <article key={review.id} className="border-b border-[#F0E7DE] pb-4 last:border-0"><div className="flex items-center gap-1 text-amber-500">{Array.from({ length: 5 }, (_, index) => <Star key={index} className={`h-4 w-4 ${index < review.rating ? 'fill-current' : ''}`} />)}</div>{review.comment && <p className="mt-2 text-sm text-[#57534E]">{review.comment}</p>}<p className="mt-1 text-xs text-[#A59487]">{new Date(review.createdDate).toLocaleDateString('vi-VN')}</p></article>)}</div>}
+      </section>
     </div>
   );
 }

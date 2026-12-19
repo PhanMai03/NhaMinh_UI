@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock3, Eye, Receipt, Search, X } from 'lucide-react';
+import { CheckCircle2, Clock3, Eye, Receipt, Search, Star, X } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import { reviewApi } from '../api/reviewApi';
 import { EmptyState, ErrorState, ListSkeleton } from '../components/ui/StateViews';
 import { formatCurrency, formatDateTime, ORDER_STATUS_META, ORDER_TYPE_LABELS } from '../utils/format';
 
@@ -27,6 +28,10 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [reviews, setReviews] = useState({});
+  const [reviewForm, setReviewForm] = useState(null);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewError, setReviewError] = useState('');
 
   const openOrderDetail = async (orderId) => {
     setDetailLoading(true);
@@ -47,12 +52,31 @@ export default function OrdersPage() {
     try {
       const data = await orderApi.myOrders();
       setOrders(data);
+      const completed = data.filter((order) => order.status === 'Completed');
+      const reviewLists = await Promise.all(completed.map((order) => reviewApi.listByOrder(order.id).catch(() => [])));
+      setReviews(Object.fromEntries(completed.map((order, index) => [order.id, reviewLists[index]]).flatMap(([orderId, list]) => list.map((review) => [review.orderItemId, { ...review, orderId }]))));
     } catch (err) {
       setError(err.friendlyMessage || 'Không thể tải lịch sử đơn hàng.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const submitReview = async (event) => {
+    event.preventDefault();
+    if (!reviewForm) return;
+    setReviewSaving(true);
+    setReviewError('');
+    try {
+      const created = await reviewApi.create({ orderId: reviewForm.orderId, orderItemId: reviewForm.orderItemId, rating: reviewForm.rating, comment: reviewForm.comment });
+      setReviews((current) => ({ ...current, [created.orderItemId]: created }));
+      setReviewForm(null);
+    } catch (err) {
+      setReviewError(err.friendlyMessage || 'Không thể gửi đánh giá.');
+    } finally {
+      setReviewSaving(false);
+    }
+  };
 
   useEffect(() => {
     fetchOrders();
@@ -192,10 +216,30 @@ export default function OrdersPage() {
                     ))}
                   </ul>
 
+                  {order.status === 'Completed' && (
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F3ECE5] pt-3">
+                      {order.items.map((item) => reviews[item.id] ? (
+                        <span key={item.id} className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700"><Star className="h-3.5 w-3.5 fill-current" /> Đã đánh giá {reviews[item.id].rating}/5</span>
+                      ) : (
+                        <button key={item.id} type="button" onClick={() => { setReviewError(''); setReviewForm({ orderId: order.id, orderItemId: item.id, drinkName: item.drinkNameSnapshot, rating: 5, comment: '' }); }} className="rounded-lg border border-[#D9B08C] px-2.5 py-1.5 text-xs font-bold text-[#6F4E37] hover:bg-[#FAF7F2]">Đánh giá {item.drinkNameSnapshot}</button>
+                      ))}
+                    </div>
+                  )}
+                  {reviewForm?.orderId === order.id && (
+                    <form onSubmit={submitReview} className="mt-3 rounded-xl border border-[#E8DED3] bg-[#FAF7F2] p-3">
+                      <p className="text-sm font-bold text-[#2C1E16]">Đánh giá {reviewForm.drinkName}</p>
+                      <div className="mt-2 flex gap-1">{[1, 2, 3, 4, 5].map((star) => <button key={star} type="button" onClick={() => setReviewForm((current) => ({ ...current, rating: star }))} aria-label={`${star} sao`}><Star className={`h-6 w-6 ${star <= reviewForm.rating ? 'fill-amber-400 text-amber-400' : 'text-stone-300'}`} /></button>)}</div>
+                      <textarea value={reviewForm.comment} onChange={(event) => setReviewForm((current) => ({ ...current, comment: event.target.value }))} maxLength={1000} placeholder="Chia sẻ cảm nhận của bạn..." className="mt-2 min-h-20 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />
+                      {reviewError && <p className="mt-1 text-xs text-red-600">{reviewError}</p>}
+                      <div className="mt-2 flex gap-2"><button type="submit" disabled={reviewSaving} className="rounded-lg bg-[#6F4E37] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{reviewSaving ? 'Đang gửi...' : 'Gửi đánh giá'}</button><button type="button" onClick={() => setReviewForm(null)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold">Đóng</button></div>
+                    </form>
+                  )}
+
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-4 text-sm">
-                    <span className="text-[#57534E]">
-                      Thanh toán: {order.paymentMethod === 'Transfer' ? 'Chuyển khoản' : 'Tiền mặt'} ({order.paymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
-                    </span>
+                    <div className="text-[#57534E]">
+                      <p>Thanh toán: {order.paymentMethod === 'Transfer' ? 'Chuyển khoản' : 'Tiền mặt'} ({order.paymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})</p>
+                      {order.voucherCode && <p className="mt-1 font-semibold text-emerald-700">Voucher {order.voucherCode}: -{formatCurrency(order.discountAmount)}</p>}
+                    </div>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
@@ -296,7 +340,7 @@ export default function OrdersPage() {
                     ))}
                   </ul>
                   <div className="mt-3 flex items-center justify-between border-t border-[#F0E7DE] pt-3 font-black text-[#2C1E16]">
-                    <span>Tổng cộng</span>
+                    <div><span>Tổng cộng</span>{selectedOrder.voucherCode && <p className="mt-1 text-xs font-semibold text-emerald-700">Voucher {selectedOrder.voucherCode} · giảm {formatCurrency(selectedOrder.discountAmount)}</p>}</div>
                     <span className="text-lg text-[#92400E] tabular-nums">{formatCurrency(selectedOrder.totalAmount)}</span>
                   </div>
                 </div>

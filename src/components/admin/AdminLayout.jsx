@@ -8,6 +8,8 @@ import {
   Menu,
   Receipt,
   Store,
+  Image,
+  TicketPercent,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -19,6 +21,8 @@ const nav = [
   { id: 'products', label: 'Quản lý Thực đơn', Icon: Coffee, adminOnly: true },
   { id: 'tables', label: 'Quản lý Bàn', Icon: UtensilsCrossed, adminOnly: false },
   { id: 'expenses', label: 'Nhập hàng & Chi phí', Icon: Receipt, adminOnly: true },
+  { id: 'banners', label: 'Quản lý Banner', Icon: Image, adminOnly: true },
+  { id: 'vouchers', label: 'Quản lý Voucher', Icon: TicketPercent, adminOnly: true },
 ];
 
 export default function AdminLayout() {
