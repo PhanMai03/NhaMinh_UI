@@ -12,5 +12,7 @@ export const drinkApi = {
   get: (id) => axiosClient.get(`/drinks/${id}`),
   save: (data, id = null) =>
     id ? axiosClient.put(`/drinks/${id}`, data) : axiosClient.post('/drinks', data),
+  updateAvailability: (id, isAvailable) =>
+    axiosClient.patch(`/drinks/${id}/availability`, { isAvailable }),
   remove: (id) => axiosClient.delete(`/drinks/${id}`),
 };

@@ -15,6 +15,8 @@ import ProfilePage from './pages/ProfilePage';
 import AdminLayout from './components/admin/AdminLayout';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { AdminDashboard, AdminOrders, AdminProducts, AdminTables, AdminExpenses } from './pages/AdminPortalPage';
+import BannersTab from './components/admin/BannersTab';
+import VouchersTab from './components/admin/VouchersTab';
 
 export default function App() {
   return (
@@ -81,6 +83,8 @@ function AppShell() {
                   <Route path="products" element={<ProtectedRoute roles={['Admin']}><AdminProducts /></ProtectedRoute>} />
                   <Route path="tables" element={<AdminTables />} />
                   <Route path="expenses" element={<ProtectedRoute roles={['Admin']}><AdminExpenses /></ProtectedRoute>} />
+                  <Route path="banners" element={<ProtectedRoute roles={['Admin']}><BannersTab /></ProtectedRoute>} />
+                  <Route path="vouchers" element={<ProtectedRoute roles={['Admin']}><VouchersTab /></ProtectedRoute>} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

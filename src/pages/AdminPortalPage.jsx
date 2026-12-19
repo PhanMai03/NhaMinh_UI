@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Check, ChevronRight, Eye, Image as ImageIcon, Pencil, Plus, QrCode, Search, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowRightLeft, BarChart3, Check, ChevronRight, Eye, Image as ImageIcon, Pencil, Plus, Printer, QrCode, Search, Scissors, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { drinkApi } from '../api/drinkApi';
 import { categoryApi } from '../api/categoryApi';
 import { tableApi } from '../api/tableApi';
@@ -12,6 +12,7 @@ import { formatCurrency, formatDateTime, ORDER_STATUS_META, ORDER_TYPE_LABELS } 
 const cx = (...a) => a.filter(Boolean).join(' ');
 const unwrap = (x) => Array.isArray(x) ? x : x?.items || x?.data || [];
 const notify = (message, type = 'success') => window.dispatchEvent(new CustomEvent('nhaminh:toast', { detail: { message, type } }));
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 const input = 'mt-1 w-full rounded-xl border border-[#E4D9CF] bg-[#FFFCF9] px-3 py-2.5 text-sm outline-none transition focus:border-[#C87D4B] focus:ring-4 focus:ring-[#C87D4B]/10';
 const Button = ({ children, className = '', ...p }) => <button className={cx('inline-flex items-center justify-center gap-2 rounded-xl bg-[#6F4E37] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_14px_rgba(111,78,55,0.16)] transition hover:-translate-y-0.5 hover:bg-[#563a29] disabled:opacity-50', className)} {...p}>{children}</button>;
 function Panel({ children, className = '' }) { return <div className={cx('rounded-2xl border border-[#E8DED3] bg-white shadow-[0_6px_20px_rgba(62,39,35,0.04)]', className)}>{children}</div>; }
@@ -27,6 +28,8 @@ export function AdminDashboard() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [error, setError] = useState('');
+  const [tables, setTables] = useState([]);
+  const [savingAction, setSavingAction] = useState(null);
   const load = useCallback(async () => {
     try {
       setError('');
@@ -39,6 +42,7 @@ export function AdminDashboard() {
     }
   }, [range, fromDate, toDate]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { tableApi.list(false).then(setTables).catch(() => {}); }, []);
   const d = data || {}; const totalRevenue = Number(d.totalRevenue || 0); const totalExpense = Number(d.totalExpense || 0); const netProfit = Number(d.netProfit || 0); const paymentTotal = Number(d.cashRevenue || 0) + Number(d.transferRevenue || 0); const cashRatio = paymentTotal ? ((Number(d.cashRevenue || 0) / paymentTotal) * 100).toFixed(1) : 0; const transferRatio = paymentTotal ? ((Number(d.transferRevenue || 0) / paymentTotal) * 100).toFixed(1) : 0;
   const kpis = [['Doanh thu thực tế', totalRevenue, ''], ['Tổng chi phí', totalExpense, ''], ['Lợi nhuận thực tế (Lời/Lỗ)', netProfit, netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'], ['Tổng số đơn', d.totalOrders, ''], ['Giá trị trung bình/đơn', d.averageOrderValue, ''], ['Tiền mặt / Chuyển khoản', `${cashRatio}% / ${transferRatio}%`, '']];
   const bars = d.dailyRevenues || []; const max = Math.max(...bars.map(x => Math.max(Number(x.revenue || 0), Number(x.expense || 0))), 1);
@@ -53,12 +57,23 @@ const orderTypeFilters = [
   ['Delivery', 'Giao hàng'],
 ];
 export function AdminOrders() {
+  const { user } = useAuth();
+  const role = user?.role?.toLowerCase();
+  const canMoveOrMergeTables = ['admin', 'staff', 'server'].includes(role);
+  const canProcessItems = ['admin', 'staff', 'barista', 'server'].includes(role);
+  const canPrintBill = canProcessItems;
   const [orders, setOrders] = useState([]);
   const [status, setStatus] = useState('');
   const [orderType, setOrderType] = useState('');
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
+  const [tables, setTables] = useState([]);
+  const [savingAction, setSavingAction] = useState(null);
+  const [mergeSource, setMergeSource] = useState(null);
+  const [mergeCandidates, setMergeCandidates] = useState([]);
+  const [itemEditor, setItemEditor] = useState(null);
+  const [itemAction, setItemAction] = useState(null);
   const openDetail = async (id) => {
     setDetailLoading(true);
     setError('');
@@ -78,7 +93,15 @@ export function AdminOrders() {
       setError(e.friendlyMessage || 'Không thể tải đơn hàng.');
     }
   }, [status]);
+  const loadTables = useCallback(async () => {
+    try {
+      setTables(unwrap(await tableApi.list(true)));
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể tải trạng thái bàn.');
+    }
+  }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadTables(); }, [loadTables]);
 
   const filteredOrders = useMemo(
     () => (orderType ? orders.filter((o) => o.orderType === orderType) : orders),
@@ -100,6 +123,84 @@ export function AdminOrders() {
       load();
     } catch (e) {
       setError(e.friendlyMessage || 'Không thể cập nhật đơn.');
+    }
+  };
+
+  const moveTable = async (order, tableId) => {
+    if (!tableId || Number(tableId) === order.tableId) return;
+    setSavingAction(`table-${order.id}`);
+    try { await orderApi.moveTable(order.id, Number(tableId)); notify('Đã chuyển bàn thành công.'); await Promise.all([load(), loadTables()]); if (detail?.id === order.id) await openDetail(order.id); }
+    catch (e) { setError(e.friendlyMessage || 'Không thể chuyển bàn.'); }
+    finally { setSavingAction(null); }
+  };
+
+  const refreshDetail = async (orderId) => { await openDetail(orderId); await load(); };
+
+  const saveItem = async (event) => {
+    event.preventDefault();
+    const { order, item, quantity, note } = itemEditor;
+    setSavingAction(`item-${item.id}`);
+    try { await orderApi.updateItem(order.id, item.id, { quantity: Number(quantity), note }); setItemEditor(null); notify('Đã cập nhật món.'); await refreshDetail(order.id); }
+    catch (e) { setError(e.friendlyMessage || 'Không thể cập nhật món.'); }
+    finally { setSavingAction(null); }
+  };
+
+  const submitItemAction = async (event) => {
+    event.preventDefault();
+    const { order, item, type, quantity, note } = itemAction;
+    setSavingAction(`item-${item.id}`);
+    try {
+      if (type === 'split') await orderApi.splitItem(order.id, item.id, { quantity: Number(quantity), note });
+      else await orderApi.cancelItemQuantity(order.id, item.id, Number(quantity));
+      setItemAction(null); notify(type === 'split' ? 'Đã tách món.' : 'Đã hủy số lượng món.'); await refreshDetail(order.id);
+    } catch (e) { setError(e.friendlyMessage || 'Không thể xử lý món.'); }
+    finally { setSavingAction(null); }
+  };
+
+  const mergeOrder = async (event) => {
+    event.preventDefault();
+    setSavingAction(`merge-${mergeSource.id}`);
+    try { await orderApi.merge(mergeSource.id, Number(mergeSource.targetOrderId)); setMergeSource(null); notify('Đã gộp đơn và giải phóng bàn cũ.'); await Promise.all([load(), loadTables()]); if (detail?.id === mergeSource.id) setDetail(null); else if (detail?.id === Number(mergeSource.targetOrderId)) await openDetail(detail.id); }
+    catch (e) { setError(e.friendlyMessage || 'Không thể gộp bàn.'); }
+    finally { setSavingAction(null); }
+  };
+
+  const openMerge = async (order) => {
+    setError('');
+    try {
+      const candidates = unwrap(await orderApi.listAll());
+      setMergeCandidates(candidates.filter((candidate) =>
+        candidate.id !== order.id
+        && candidate.orderType === 'DineIn'
+        && candidate.tableId
+        && !['Completed', 'Cancelled'].includes(candidate.status)
+      ));
+      setMergeSource({ ...order, targetOrderId: '' });
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể tải các đơn có thể gộp.');
+    }
+  };
+
+  const printOrder = async (order, labels = false) => {
+    const popup = window.open('', '_blank', 'width=420,height=720');
+    if (!popup) {
+      setError('Trình duyệt đã chặn cửa sổ in. Hãy cho phép cửa sổ bật lên rồi thử lại.');
+      return;
+    }
+    try {
+      const response = labels ? await orderApi.printCupLabels(order.id) : await orderApi.printBill(order.id);
+      const data = response?.data ?? response;
+      const labelItems = unwrap(data);
+      const billItems = unwrap(data?.items || data?.order || data).filter((item) => item?.drinkName || item?.drinkNameSnapshot);
+      const items = labels
+        ? labelItems.map((item) => `<section class="label"><b>${escapeHtml(item.drinkName || item.drinkNameSnapshot)}</b><br>Size ${escapeHtml(item.sizeName)} · Đá ${escapeHtml(item.iceLevel)} · Đường ${escapeHtml(item.sugarLevel)}${item.note ? `<br>Ghi chú: ${escapeHtml(item.note)}` : ''}${item.toppings?.length ? `<br>Topping: ${item.toppings.map((topping) => escapeHtml(topping.toppingName || topping.toppingNameSnapshot || topping)).join(', ')}` : ''}</section>`).join('')
+        : billItems.map((item) => `<section class="line"><b>${item.quantity}x ${escapeHtml(item.drinkName || item.drinkNameSnapshot)}</b> <span>${formatCurrency(item.lineTotal ?? item.totalPrice ?? item.unitPrice * item.quantity)}</span><br>Size ${escapeHtml(item.sizeName)} · Đá ${escapeHtml(item.iceLevel)} · Đường ${escapeHtml(item.sugarLevel)}${item.note ? `<br>Ghi chú: ${escapeHtml(item.note)}` : ''}${item.toppings?.length ? `<br>Topping: ${item.toppings.map((topping) => escapeHtml(topping.toppingName || topping.toppingNameSnapshot || topping)).join(', ')}` : ''}</section>`).join('');
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>${labels ? 'Tem ly' : 'Hóa đơn'} ${escapeHtml(order.orderCode)}</title><style>body{font-family:Arial,sans-serif;margin:16px;color:#111}.bill{width:320px;max-width:100%}.line{border-bottom:1px solid #ddd;padding:8px 0}.line span{float:right}.label{box-sizing:border-box;border:1px dashed #555;padding:10px;margin:8px 0;width:280px;max-width:100%}@media print{button{display:none}}</style></head><body><main class="${labels ? '' : 'bill'}"><h2>${labels ? 'TEM LY' : 'NHÀ MÌNH COFFEE'}</h2><p>${escapeHtml(order.orderCode)} · ${new Date(labels ? Date.now() : data.orderDate).toLocaleString('vi-VN')}${!labels && data.tableName ? ` · ${escapeHtml(data.tableName)}` : ''}</p>${items}${!labels ? `<hr><p>Tạm tính: ${formatCurrency(data.subtotal)}</p><p>Giảm giá: ${formatCurrency(data.discountAmount)}</p><h3>Tổng cộng: ${formatCurrency(data.totalAmount)}</h3><p>Thanh toán: ${data.paymentMethod === 'Transfer' ? 'Chuyển khoản' : 'Tiền mặt'} · ${data.paymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán'}</p>${data.note ? `<p>Ghi chú: ${escapeHtml(data.note)}</p>` : ''}` : ''}</main><script>window.onload=()=>{window.print();window.onafterprint=()=>window.close()}</script></body></html>`;
+      popup.document.write(html);
+      popup.document.close();
+    } catch (e) {
+      popup.close();
+      setError(e.friendlyMessage || 'Không thể tạo dữ liệu bản in.');
     }
   };
 
@@ -132,6 +233,70 @@ export function AdminOrders() {
     );
   };
 
+  const renderOrderActions = (order, compact = false) => (
+    <div className={cx('flex gap-2', compact ? 'flex-wrap' : 'flex-col')}>
+      <button
+        type="button"
+        onClick={() => openDetail(order.id)}
+        className="inline-flex items-center justify-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+      >
+        <Eye size={13} /> Chi tiết
+      </button>
+      {canMoveOrMergeTables && order.orderType === 'DineIn' && !['Completed', 'Cancelled'].includes(order.status) && (
+        <>
+          <select
+            value={order.tableId || ''}
+            onChange={(e) => moveTable(order, e.target.value)}
+            disabled={savingAction === `table-${order.id}`}
+            className={cx(
+              'rounded-lg border border-stone-200 bg-white px-2 py-2 text-xs',
+              compact && 'min-w-0 flex-1',
+            )}
+            aria-label={`Chuyển bàn cho ${order.orderCode}`}
+          >
+            <option value={order.tableId || ''}>{order.tableName || 'Chọn bàn'}</option>
+            {tables.filter((table) => table.status === 'Available' || table.id === order.tableId).map((table) => (
+              <option key={table.id} value={table.id}>{table.tableName}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => openMerge(order)}
+            className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#C87D4B] bg-[#FFF7ED] px-2.5 py-2 text-xs font-semibold text-[#92400E] hover:bg-[#FFEDD5]"
+          >
+            <ArrowRightLeft size={13} /> Gộp bàn
+          </button>
+        </>
+      )}
+      {canPrintBill && (
+        <button
+          type="button"
+          onClick={() => printOrder(order)}
+          className="inline-flex items-center justify-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+        >
+          <Printer size={13} /> In bill
+        </button>
+      )}
+      {next[order.status] && (
+        <Button
+          className={cx('px-3 py-2 text-xs', compact && 'flex-1')}
+          onClick={() => update(order, next[order.status])}
+        >
+          {nextLabel(order)} <ChevronRight size={14} />
+        </Button>
+      )}
+      {!['Completed', 'Cancelled'].includes(order.status) && (
+        <button
+          type="button"
+          onClick={() => update(order, 'Cancelled')}
+          className="rounded-lg px-2.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+        >
+          Hủy đơn
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <Header title="Quản lý Đơn hàng" description="Theo dõi và xử lý đơn tại quán, mang đi và giao hàng." />
@@ -158,7 +323,48 @@ export function AdminOrders() {
         ))}
       </div>
       <Feedback error={error} onRetry={load} />
-      <Panel className="overflow-x-auto">
+      <div className="space-y-3 sm:hidden">
+        {filteredOrders.map((order) => (
+          <Panel key={order.id} className="p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 pb-3">
+              <div className="min-w-0">
+                <p className="break-all font-bold">{order.orderCode}</p>
+                <p className="mt-1 text-xs text-stone-500">
+                  {formatDateTime(order.orderDate)} · {ORDER_TYPE_LABELS[order.orderType] || order.orderType}
+                </p>
+              </div>
+              <span className={cx('rounded-full border px-2 py-1 text-xs font-semibold', ORDER_STATUS_META[order.status]?.tone)}>
+                {ORDER_STATUS_META[order.status]?.label || order.status}
+              </span>
+            </div>
+            <div className="mt-3">{renderOrderDestination(order)}</div>
+            <div className="mt-3 space-y-2 border-t border-stone-100 pt-3 text-sm">
+              {order.items?.map((item) => (
+                <div key={item.id} className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words">
+                    {item.quantity}x {item.drinkNameSnapshot} · {item.sizeName} · {item.sugarLevel}/{item.iceLevel}
+                    {item.toppings?.length ? ` · ${item.toppings.map((topping) => topping.toppingNameSnapshot).join(', ')}` : ''}
+                    {item.note && <span className="block text-xs italic text-stone-500">Ghi chú: {item.note}</span>}
+                  </span>
+                  <span className="shrink-0 font-semibold">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                </div>
+              ))}
+              {order.note && <p className="text-xs italic text-stone-500">Ghi chú đơn: {order.note}</p>}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
+              <span className="text-xs text-stone-500">
+                {order.paymentStatus === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              </span>
+              <span className="font-bold text-[#6F4E37]">{formatCurrency(order.totalAmount)}</span>
+            </div>
+            <div className="mt-3 border-t border-stone-100 pt-3">
+              {renderOrderActions(order, true)}
+            </div>
+          </Panel>
+        ))}
+        {!filteredOrders.length && <div className="p-10 text-center text-sm text-stone-400">Chưa có đơn hàng</div>}
+      </div>
+      <Panel className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[1050px] text-left text-sm">
           <thead className="bg-stone-50 text-xs uppercase text-stone-500">
             <tr>
@@ -190,25 +396,7 @@ export function AdminOrders() {
                   </span>
                 </td>
                 <td className="px-4 py-4">
-                  <div className="flex flex-col gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openDetail(o.id)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-                    >
-                      <Eye size={13} /> Chi tiết
-                    </button>
-                    {next[o.status] && (
-                      <Button className="whitespace-nowrap px-3 py-1.5 text-xs" onClick={() => update(o, next[o.status])}>
-                        {nextLabel(o)} <ChevronRight size={14} />
-                      </Button>
-                    )}
-                    {!['Completed', 'Cancelled'].includes(o.status) && (
-                      <button onClick={() => update(o, 'Cancelled')} className="text-xs font-semibold text-red-600">
-                        Hủy đơn
-                      </button>
-                    )}
-                  </div>
+                  {renderOrderActions(o)}
                 </td>
               </tr>
             ))}
@@ -220,6 +408,10 @@ export function AdminOrders() {
         <Modal title={detailLoading ? 'Đang tải chi tiết đơn...' : `Chi tiết đơn ${detail?.orderCode}`} onClose={() => setDetail(null)}>
           {detailLoading ? <Loading /> : detail && (
             <div className="space-y-4 text-sm">
+              <div className="flex flex-wrap gap-2">
+                {canPrintBill && <Button type="button" onClick={() => printOrder(detail)}><Printer size={15} /> In bill</Button>}
+                <Button type="button" onClick={() => printOrder(detail, true)} className="bg-[#C87D4B]"><Printer size={15} /> In tem ly</Button>
+              </div>
               <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#E8DED3] bg-white p-4">
                 <div><p className="text-xs text-stone-500">Thời gian</p><p className="font-semibold">{formatDateTime(detail.orderDate)}</p></div>
                 <div><p className="text-xs text-stone-500">Loại đơn</p><p className="font-semibold">{ORDER_TYPE_LABELS[detail.orderType] || detail.orderType}{detail.tableName ? ` (${detail.tableName})` : ''}</p></div>
@@ -241,8 +433,16 @@ export function AdminOrders() {
                         <p className="font-semibold">{i.quantity}x {i.drinkNameSnapshot}</p>
                         <p className="text-xs text-stone-500">Size {i.sizeName} · Đá {i.iceLevel} · Đường {i.sugarLevel}</p>
                         {i.toppings?.length > 0 && <p className="text-xs text-[#92400E]">+ {i.toppings.map((t) => t.toppingNameSnapshot).join(', ')}</p>}
+                        {i.note && <p className="text-xs italic text-stone-500">Ghi chú: {i.note}</p>}
                       </div>
-                      <span className="font-bold text-[#6F4E37]">{formatCurrency(i.unitPrice * i.quantity)}</span>
+                      <div className="text-right">
+                        <span className="font-bold text-[#6F4E37]">{formatCurrency(i.unitPrice * i.quantity)}</span>
+                        {!['Completed', 'Cancelled'].includes(detail.status) && <div className="mt-2 flex gap-1">
+                          <button type="button" disabled={savingAction === `item-${i.id}`} onClick={() => setItemEditor({ order: detail, item: i, quantity: i.quantity, note: i.note || '' })} className="rounded border border-stone-200 px-2 py-1 text-[11px]">Sửa</button>
+                          {canProcessItems && i.quantity > 1 && <button type="button" disabled={savingAction === `item-${i.id}`} onClick={() => setItemAction({ order: detail, item: i, type: 'split', quantity: 1, note: i.note || '' })} className="inline-flex items-center gap-1 rounded border border-amber-200 px-2 py-1 text-[11px] text-amber-700"><Scissors size={11} /> Tách</button>}
+                          {canProcessItems && <button type="button" disabled={savingAction === `item-${i.id}`} onClick={() => setItemAction({ order: detail, item: i, type: 'cancel', quantity: 1 })} className="rounded border border-red-200 px-2 py-1 text-[11px] text-red-600">Hủy lẻ</button>}
+                        </div>}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -255,12 +455,286 @@ export function AdminOrders() {
           )}
         </Modal>
       )}
+      {mergeSource && (
+        <Modal title={`Gộp đơn ${mergeSource.orderCode}`} onClose={() => setMergeSource(null)}>
+          <form onSubmit={mergeOrder} className="space-y-4">
+            <p className="text-sm text-stone-600">Các món của đơn này sẽ chuyển sang đơn đích. Bàn của đơn hiện tại được giải phóng.</p>
+            <Field label="Đơn đích / bàn đang phục vụ">
+              <select required className={input} value={mergeSource.targetOrderId} onChange={(e) => setMergeSource({ ...mergeSource, targetOrderId: e.target.value })}>
+                <option value="">Chọn đơn đích</option>
+                {mergeCandidates.map((o) => <option key={o.id} value={o.id}>{o.tableName || 'Chưa gán bàn'} · {o.orderCode}</option>)}
+              </select>
+            </Field>
+            <Button type="submit" className="w-full" disabled={savingAction === `merge-${mergeSource.id}`}><ArrowRightLeft size={16} /> Xác nhận gộp bàn</Button>
+          </form>
+        </Modal>
+      )}
+      {itemEditor && (
+        <Modal title={`Sửa món · ${itemEditor.item.drinkNameSnapshot}`} onClose={() => setItemEditor(null)}>
+          <form onSubmit={saveItem} className="space-y-4">
+            <Field label="Số lượng"><input required min="1" max="99" type="number" className={input} value={itemEditor.quantity} onChange={(e) => setItemEditor({ ...itemEditor, quantity: e.target.value })} /></Field>
+            <Field label="Ghi chú món"><textarea maxLength="500" className={input} value={itemEditor.note} onChange={(e) => setItemEditor({ ...itemEditor, note: e.target.value })} placeholder="Ít đá, không đường..." /></Field>
+            <Button type="submit" className="w-full" disabled={savingAction === `item-${itemEditor.item.id}`}><Check size={16} /> Lưu thay đổi</Button>
+          </form>
+        </Modal>
+      )}
+      {itemAction && (
+        <Modal title={itemAction.type === 'split' ? 'Tách dòng món' : 'Hủy lẻ món'} onClose={() => setItemAction(null)}>
+          <form onSubmit={submitItemAction} className="space-y-4">
+            <p className="text-sm text-stone-600">{itemAction.item.drinkNameSnapshot} · đang có {itemAction.item.quantity} món.</p>
+            <Field label={itemAction.type === 'split' ? 'Số lượng tách' : 'Số lượng hủy'}><input required min="1" max={itemAction.type === 'split' ? itemAction.item.quantity - 1 : itemAction.item.quantity} type="number" className={input} value={itemAction.quantity} onChange={(e) => setItemAction({ ...itemAction, quantity: e.target.value })} /></Field>
+            {itemAction.type === 'split' && <Field label="Ghi chú cho dòng mới"><textarea maxLength="500" className={input} value={itemAction.note} onChange={(e) => setItemAction({ ...itemAction, note: e.target.value })} /></Field>}
+            <Button type="submit" className={cx('w-full', itemAction.type === 'cancel' && 'bg-red-700 hover:bg-red-800')} disabled={savingAction === `item-${itemAction.item.id}`}><Check size={16} /> Xác nhận</Button>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }
 
 const productInitial={name:'',categoryId:'',basePrice:'',description:'',imageUrl:'',isAvailable:true,sizes:[{sizeName:'M',extraPrice:0}]};
-export function AdminProducts(){const [items,setItems]=useState([]),[cats,setCats]=useState([]),[search,setSearch]=useState(''),[cat,setCat]=useState(''),[form,setForm]=useState(null),[error,setError]=useState('');const load=useCallback(async()=>{try{const [a,b]=await Promise.all([drinkApi.list({}),categoryApi.list(false)]);setItems(unwrap(a));setCats(unwrap(b))}catch(e){setError(e.friendlyMessage||'Không thể tải thực đơn.')}},[]);useEffect(()=>{load()},[load]);const list=items.filter(x=>(x.name||'').toLowerCase().includes(search.toLowerCase())&&(!cat||String(x.categoryId)===cat));const save=async e=>{e.preventDefault();try{await drinkApi.save({...form,categoryId:Number(form.categoryId),basePrice:Number(form.basePrice),sizes:form.sizes.map(s=>({...s,extraPrice:Number(s.extraPrice||0)}))},form.id);setForm(null);load()}catch(e){setError(e.friendlyMessage||'Không thể lưu món.')}};const toggle=async x=>{try{await drinkApi.save({...x,isAvailable:!x.isAvailable},x.id);load()}catch(e){setError(e.friendlyMessage||'Không thể cập nhật trạng thái.')}};const remove=async x=>{if(!confirm(`Xóa món ${x.name}?`))return;try{await drinkApi.remove(x.id);load()}catch(e){setError(e.friendlyMessage||'Không thể xóa món.')}};return <><Header title="Quản lý Thực đơn" action={<Button onClick={()=>setForm(productInitial)}><Plus size={17}/>Thêm món mới</Button>}/><div className="mb-4 flex flex-wrap gap-3"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 text-stone-400" size={18}/><input className={cx(input,'mt-0 pl-10')} placeholder="Tìm theo tên món..." value={search} onChange={e=>setSearch(e.target.value)}/></div><select className={cx(input,'mt-0 w-auto')} value={cat} onChange={e=>setCat(e.target.value)}><option value="">Tất cả danh mục</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><Feedback error={error} onRetry={load}/><Panel className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-stone-50 text-xs text-stone-500"><tr>{['Ảnh','Tên món','Danh mục','Giá bán','Trạng thái','Hành động'].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr></thead><tbody>{list.map(x=><tr key={x.id} className="border-t border-stone-100"><td className="px-4 py-3"><div className="h-12 w-12 overflow-hidden rounded-lg bg-stone-100">{x.imageUrl?<img src={x.imageUrl} className="h-full w-full object-cover"/>:<ImageIcon className="m-3 text-stone-400" size={24}/>}</div></td><td className="px-4 py-3 font-bold">{x.name}</td><td className="px-4 py-3">{x.categoryName}</td><td className="px-4 py-3 font-semibold text-[#6F4E37]">{formatCurrency(x.basePrice)}</td><td className="px-4 py-3"><button onClick={()=>toggle(x)} className={cx('rounded-full px-3 py-1 text-xs font-bold',x.isAvailable?'bg-emerald-50 text-emerald-700':'bg-stone-100 text-stone-500')}>{x.isAvailable?'Còn món':'Hết món'}</button></td><td className="px-4 py-3"><button onClick={()=>setForm({...x,sizes:x.sizes?.length?x.sizes:productInitial.sizes})} className="mr-3 text-stone-500"><Pencil size={17}/></button><button onClick={()=>remove(x)} className="text-red-600"><Trash2 size={17}/></button></td></tr>)}</tbody></table></Panel>{form&&<Modal title={form.id?'Sửa món':'Thêm món mới'} onClose={()=>setForm(null)}><form onSubmit={save} className="space-y-3"><Field label="Tên món *"><input required className={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></Field><Field label="Danh mục *"><select required className={input} value={form.categoryId} onChange={e=>setForm({...form,categoryId:e.target.value})}><option value="">Chọn danh mục</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Field label="Giá bán *"><input required type="number" className={input} value={form.basePrice} onChange={e=>setForm({...form,basePrice:e.target.value})}/></Field><Field label="Mô tả"><textarea className={input} value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})}/></Field><Field label="URL ảnh"><input type="url" className={input} value={form.imageUrl||''} onChange={e=>setForm({...form,imageUrl:e.target.value})}/></Field><Button type="submit" className="w-full"><Check size={17}/>Lưu món</Button></form></Modal>}</>;}
+export function AdminProducts() {
+  const [items, setItems] = useState([]);
+  const [cats, setCats] = useState([]);
+  const [search, setSearch] = useState('');
+  const [cat, setCat] = useState('');
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [drinkList, categoryList] = await Promise.all([
+        drinkApi.list({}),
+        categoryApi.list(false),
+      ]);
+      setItems(unwrap(drinkList));
+      setCats(unwrap(categoryList));
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể tải thực đơn.');
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const list = items.filter(
+    (item) =>
+      (item.name || '').toLowerCase().includes(search.toLowerCase()) &&
+      (!cat || String(item.categoryId) === cat),
+  );
+
+  const save = async (event) => {
+    event.preventDefault();
+    try {
+      await drinkApi.save(
+        {
+          ...form,
+          categoryId: Number(form.categoryId),
+          basePrice: Number(form.basePrice),
+          sizes: form.sizes.map((size) => ({
+            ...size,
+            extraPrice: Number(size.extraPrice || 0),
+          })),
+        },
+        form.id,
+      );
+      setForm(null);
+      await load();
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể lưu món.');
+    }
+  };
+
+  const toggle = async (item) => {
+    try {
+      await drinkApi.updateAvailability(item.id, !item.isAvailable);
+      await load();
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể cập nhật trạng thái.');
+    }
+  };
+
+  const remove = async (item) => {
+    if (!window.confirm(`Xóa món ${item.name}?`)) return;
+    try {
+      await drinkApi.remove(item.id);
+      await load();
+    } catch (e) {
+      setError(e.friendlyMessage || 'Không thể xóa món.');
+    }
+  };
+
+  return (
+    <>
+      <Header
+        title="Quản lý Thực đơn"
+        action={
+          <Button onClick={() => setForm(productInitial)}>
+            <Plus size={17} />
+            Thêm món mới
+          </Button>
+        }
+      />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-2.5 text-stone-400" size={18} />
+          <input
+            className={cx(input, 'mt-0 pl-10')}
+            placeholder="Tìm theo tên món..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+        <select
+          className={cx(input, 'mt-0 w-auto')}
+          value={cat}
+          onChange={(event) => setCat(event.target.value)}
+        >
+          <option value="">Tất cả danh mục</option>
+          {cats.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Feedback error={error} onRetry={load} />
+      <Panel className="overflow-x-auto">
+        <table className="w-full min-w-[800px] text-left text-sm">
+          <thead className="bg-stone-50 text-xs text-stone-500">
+            <tr>
+              {['Ảnh', 'Tên món', 'Danh mục', 'Giá bán', 'Trạng thái', 'Hành động'].map(
+                (heading) => (
+                  <th key={heading} className="px-4 py-3">
+                    {heading}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((item) => (
+              <tr key={item.id} className="border-t border-stone-100">
+                <td className="px-4 py-3">
+                  <div className="h-12 w-12 overflow-hidden rounded-lg bg-stone-100">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <ImageIcon className="m-3 text-stone-400" size={24} />
+                    )}
+                  </div>
+                </td>
+                <td className="px-4 py-3 font-bold">{item.name}</td>
+                <td className="px-4 py-3">{item.categoryName}</td>
+                <td className="px-4 py-3 font-semibold text-[#6F4E37]">
+                  {formatCurrency(item.basePrice)}
+                </td>
+                <td className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggle(item)}
+                    className={cx(
+                      'rounded-full px-3 py-1 text-xs font-bold',
+                      item.isAvailable
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-stone-100 text-stone-500',
+                    )}
+                  >
+                    {item.isAvailable ? 'Còn món' : 'Hết món'}
+                  </button>
+                </td>
+                <td className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...item,
+                        sizes: item.sizes?.length ? item.sizes : productInitial.sizes,
+                      })
+                    }
+                    className="mr-3 text-stone-500"
+                    aria-label={`Sửa ${item.name}`}
+                  >
+                    <Pencil size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(item)}
+                    className="text-red-600"
+                    aria-label={`Xóa ${item.name}`}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      {form && (
+        <Modal
+          title={form.id ? 'Sửa món' : 'Thêm món mới'}
+          onClose={() => setForm(null)}
+        >
+          <form onSubmit={save} className="space-y-3">
+            <Field label="Tên món *">
+              <input
+                required
+                className={input}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+            </Field>
+            <Field label="Danh mục *">
+              <select
+                required
+                className={input}
+                value={form.categoryId}
+                onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
+              >
+                <option value="">Chọn danh mục</option>
+                {cats.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Giá bán *">
+              <input
+                required
+                type="number"
+                className={input}
+                value={form.basePrice}
+                onChange={(event) => setForm({ ...form, basePrice: event.target.value })}
+              />
+            </Field>
+            <Field label="Mô tả">
+              <textarea
+                className={input}
+                value={form.description || ''}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+              />
+            </Field>
+            <Field label="URL ảnh">
+              <input
+                type="url"
+                className={input}
+                value={form.imageUrl || ''}
+                onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
+              />
+            </Field>
+            <Button type="submit" className="w-full">
+              <Check size={17} />
+              Lưu món
+            </Button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 export function AdminTables(){const { isAdmin } = useAuth();const [items,setItems]=useState([]),[form,setForm]=useState(null),[qr,setQr]=useState(null),[error,setError]=useState('');const load=useCallback(async()=>{try{setError('');setItems(unwrap(await tableApi.list(false)))}catch(e){setError(e.friendlyMessage||'Không thể tải bàn.')}},[]);useEffect(()=>{load()},[load]);const save=async e=>{e.preventDefault();try{setError('');await tableApi.save({...form,tableName:form.tableName},form.id);setForm(null);load()}catch(e){setError(e.friendlyMessage||'Không thể lưu bàn.')}};const status=async x=>{try{setError('');await tableApi.updateStatus(x.id,x.status==='Available'?'Occupied':'Available');load()}catch(e){setError(e.friendlyMessage||'Không thể đổi trạng thái.')}};const remove=async x=>{if(!confirm(`Xóa ${x.tableName}?`))return;try{setError('');await tableApi.remove(x.id);load()}catch(e){setError(e.friendlyMessage||'Không thể xóa bàn.')}};return <><Header title="Quản lý Bàn" action={isAdmin ? <Button onClick={()=>setForm({tableName:'',status:'Available',isActive:true})}><Plus size={17}/>Thêm bàn mới</Button> : null}/><Feedback error={error} onRetry={load}/><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map(x=><Panel key={x.id} className="p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">{x.tableName}</h2><span className={cx('rounded-full px-2 py-1 text-xs font-bold',x.status==='Available'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700')}>{x.status==='Available'?'Trống':'Đang phục vụ'}</span></div><div className="mt-5 flex flex-wrap gap-2"><button onClick={()=>status(x)} className="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold">Đổi trạng thái</button><button onClick={()=>setQr(x)} className="rounded-lg bg-stone-100 p-2" title="Mã QR"><QrCode size={16}/></button>{isAdmin && <><button onClick={()=>setForm(x)} className="rounded-lg bg-stone-100 p-2"><Pencil size={16}/></button><button onClick={()=>remove(x)} className="rounded-lg bg-red-50 p-2 text-red-600"><Trash2 size={16}/></button></>}</div></Panel>)}</div>{form&&<Modal title={form.id?'Sửa bàn':'Thêm bàn mới'} onClose={()=>setForm(null)}><form onSubmit={save} className="space-y-4"><Field label="Tên bàn *"><input required className={input} value={form.tableName} onChange={e=>setForm({...form,tableName:e.target.value})}/></Field><label className="flex gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Đang hoạt động</label><Button type="submit" className="w-full">Lưu bàn</Button></form></Modal>}{qr&&<Modal title={`QR đặt món - ${qr.tableName}`} onClose={()=>setQr(null)}><div className="text-center"><img className="mx-auto h-64 w-64" src={`https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(`${window.location.origin}/?table=${qr.tableName}`)}`} alt="QR đặt món"/><p className="mt-3 break-all text-xs text-stone-500">{window.location.origin}/?table={qr.tableName}</p><a className="mt-4 inline-flex rounded-xl bg-[#6F4E37] px-4 py-2.5 text-sm font-bold text-white" download={`qr-${qr.tableName}.png`} href={`https://api.qrserver.com/v1/create-qr-code/?size=1000x1000&data=${encodeURIComponent(`${window.location.origin}/?table=${qr.tableName}`)}`}>Tải ảnh QR</a></div></Modal>}</>;}
 

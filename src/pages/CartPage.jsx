@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import { voucherApi } from '../api/voucherApi';
 import { tableApi } from '../api/tableApi';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -27,6 +28,11 @@ export default function CartPage() {
   const [receiverPhone, setReceiverPhone] = useState(user?.phoneNumber || '');
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [note, setNote] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherRefreshing, setVoucherRefreshing] = useState(false);
+  const [voucherError, setVoucherError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,6 +44,46 @@ export default function CartPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!appliedVoucher?.code) return;
+    let cancelled = false;
+    setVoucherRefreshing(true);
+    voucherApi
+      .validate(appliedVoucher.code, cart.totalAmount)
+      .then((result) => {
+        if (!cancelled) {
+          setAppliedVoucher(result);
+          setVoucherError('');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAppliedVoucher(null);
+          setVoucherError('Mã giảm giá không còn áp dụng cho giá trị giỏ hàng hiện tại.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setVoucherRefreshing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cart.totalAmount]);
+
+  const applyVoucher = async () => {
+    const code = voucherCode.trim().toUpperCase();
+    if (!code) { setVoucherError('Vui lòng nhập mã voucher.'); return; }
+    setVoucherLoading(true); setVoucherError('');
+    try {
+      const result = await voucherApi.validate(code, cart.totalAmount);
+      setAppliedVoucher(result);
+      setVoucherCode(result.code);
+    } catch (err) {
+      setAppliedVoucher(null);
+      setVoucherError(err.friendlyMessage || 'Mã voucher không hợp lệ.');
+    } finally { setVoucherLoading(false); }
+  };
 
   const handleCheckout = async (e) => {
     e.preventDefault();
@@ -53,6 +99,7 @@ export default function CartPage() {
         shippingAddress: orderType === 'Delivery' ? shippingAddress : null,
         note: note.trim() || null,
         fromCart: true,
+        voucherCode: appliedVoucher?.code || null,
       });
       await refreshCart();
       navigate('/orders');
@@ -310,10 +357,22 @@ export default function CartPage() {
               </div>
 
               <div className="border-t border-white/10 pt-4">
+                <label htmlFor="voucherCode" className="block text-sm font-semibold text-[#F6EDE5]">Mã voucher</label>
+                <div className="mt-1.5 flex gap-2">
+                  <input id="voucherCode" type="text" value={voucherCode} onChange={(e) => { setVoucherCode(e.target.value.toUpperCase()); setVoucherError(''); }} placeholder="VD: WELCOME10" className="min-w-0 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 text-sm uppercase text-white placeholder:text-white/45" />
+                  <button type="button" onClick={applyVoucher} disabled={voucherLoading} className="shrink-0 rounded-xl bg-[#F2C28F] px-3 text-xs font-black text-[#3E2723] disabled:opacity-50">{voucherLoading ? '...' : 'Áp dụng'}</button>
+                </div>
+                {voucherError && <p role="alert" className="mt-2 rounded-lg bg-red-400/15 px-2.5 py-2 text-xs text-red-100">{voucherError}</p>}
+                {appliedVoucher && <div className="mt-2 rounded-xl bg-emerald-400/15 px-3 py-2 text-xs text-emerald-100"><div className="flex justify-between"><span>Mã {appliedVoucher.code}</span><b>-{formatCurrency(appliedVoucher.discountAmount)}</b></div><button type="button" onClick={() => { setAppliedVoucher(null); setVoucherCode(''); setVoucherError(''); setVoucherRefreshing(false); }} className="mt-1 text-[11px] underline">Bỏ mã giảm giá</button></div>}
+              </div>
+
+              <div className="border-t border-white/10 pt-4">
+                <div className="mb-2 flex items-center justify-between text-sm text-white/70"><span>Tạm tính</span><span>{formatCurrency(cart.totalAmount)}</span></div>
+                {appliedVoucher && <div className="mb-2 flex items-center justify-between text-sm font-bold text-emerald-200"><span>Giảm giá</span><span>-{formatCurrency(appliedVoucher.discountAmount)}</span></div>}
                 <div className="flex items-center justify-between text-base font-bold text-white">
                   <span>Tổng cộng</span>
                   <span className="text-xl text-[#F2C28F] tabular-nums">
-                    {formatCurrency(cart.totalAmount)}
+                    {voucherRefreshing ? 'Đang tính...' : formatCurrency(appliedVoucher?.finalAmount ?? cart.totalAmount)}
                   </span>
                 </div>
               </div>
@@ -326,7 +385,7 @@ export default function CartPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || voucherRefreshing}
                 className="min-h-[46px] w-full cursor-pointer rounded-xl bg-[#D99A63] px-5 py-3 text-sm font-black text-[#3E2723] shadow-[0_8px_18px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-[#F2B77E] disabled:opacity-50"
               >
                 {submitting ? 'Đang gửi đơn...' : 'Xác nhận đặt món'}
