@@ -17,14 +17,19 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import { AdminDashboard, AdminOrders, AdminProducts, AdminTables, AdminExpenses } from './pages/AdminPortalPage';
 import BannersTab from './components/admin/BannersTab';
 import VouchersTab from './components/admin/VouchersTab';
+import AdminMessagesPage from './pages/AdminMessagesPage';
+import ChatWidget from './components/chat/ChatWidget';
+import { RealtimeProvider } from './context/RealtimeContext';
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <CartProvider>
-          <AppShell />
-        </CartProvider>
+        <RealtimeProvider>
+          <CartProvider>
+            <AppShell />
+          </CartProvider>
+        </RealtimeProvider>
       </AuthProvider>
     </BrowserRouter>
   );
@@ -85,12 +90,14 @@ function AppShell() {
                   <Route path="expenses" element={<ProtectedRoute roles={['Admin']}><AdminExpenses /></ProtectedRoute>} />
                   <Route path="banners" element={<ProtectedRoute roles={['Admin']}><BannersTab /></ProtectedRoute>} />
                   <Route path="vouchers" element={<ProtectedRoute roles={['Admin']}><VouchersTab /></ProtectedRoute>} />
+                  <Route path="messages" element={<AdminMessagesPage />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
               </ErrorBoundary>
       </main>
       {!isAdmin && <Footer />}
+      {!isAdmin && <ChatWidget />}
     </div>
   );
 }

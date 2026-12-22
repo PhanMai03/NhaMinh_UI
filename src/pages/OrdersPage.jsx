@@ -82,6 +82,17 @@ export default function OrdersPage() {
     fetchOrders();
   }, [fetchOrders]);
 
+  useEffect(() => {
+    const updateOrder = (event) => {
+      const incoming = event.detail;
+      if (!incoming?.id) return;
+      setOrders((current) => current.map((order) => order.id === incoming.id ? { ...order, ...incoming } : order));
+      setSelectedOrder((current) => current?.id === incoming.id ? { ...current, ...incoming } : current);
+    };
+    window.addEventListener('nhaminh:order-updated', updateOrder);
+    return () => window.removeEventListener('nhaminh:order-updated', updateOrder);
+  }, []);
+
   const visibleOrders = orders.filter((order) => {
     const matchesStatus = activeStatus === 'All' || order.status === activeStatus;
     const normalizedKeyword = keyword.trim().toLowerCase();
