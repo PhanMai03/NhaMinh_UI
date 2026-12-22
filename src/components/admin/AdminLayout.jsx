@@ -11,6 +11,7 @@ import {
   Image,
   TicketPercent,
   UtensilsCrossed,
+  MessageCircle,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +24,7 @@ const nav = [
   { id: 'expenses', label: 'Nhập hàng & Chi phí', Icon: Receipt, adminOnly: true },
   { id: 'banners', label: 'Quản lý Banner', Icon: Image, adminOnly: true },
   { id: 'vouchers', label: 'Quản lý Voucher', Icon: TicketPercent, adminOnly: true },
+  { id: 'messages', label: 'Tin nhắn khách hàng', Icon: MessageCircle, adminOnly: false },
 ];
 
 export default function AdminLayout() {

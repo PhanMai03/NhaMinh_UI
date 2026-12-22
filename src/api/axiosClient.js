@@ -38,8 +38,10 @@ axiosClient.interceptors.response.use(
       ? Object.values(problem.errors).flat().join(' ')
       : null;
 
+    const detail = problem?.detail;
+    const safeDetail = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : null;
     error.friendlyMessage =
-      problem?.detail ||
+      safeDetail ||
       validationErrors ||
       problem?.title ||
       (error.code === 'ERR_NETWORK'

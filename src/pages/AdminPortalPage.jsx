@@ -102,6 +102,20 @@ export function AdminOrders() {
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { loadTables(); }, [loadTables]);
+  useEffect(() => {
+    const onCreated = (event) => {
+      const incoming = event.detail;
+      if (incoming?.id) setOrders((current) => current.some((order) => order.id === incoming.id) ? current : [incoming, ...current]);
+      notify(`Có đơn mới${incoming?.orderCode ? ` ${incoming.orderCode}` : ''}.`);
+    };
+    const onUpdated = (event) => {
+      const incoming = event.detail;
+      if (incoming?.id) setOrders((current) => current.map((order) => order.id === incoming.id ? { ...order, ...incoming } : order));
+    };
+    window.addEventListener('nhaminh:order-created', onCreated);
+    window.addEventListener('nhaminh:order-updated', onUpdated);
+    return () => { window.removeEventListener('nhaminh:order-created', onCreated); window.removeEventListener('nhaminh:order-updated', onUpdated); };
+  }, []);
 
   const filteredOrders = useMemo(
     () => (orderType ? orders.filter((o) => o.orderType === orderType) : orders),
